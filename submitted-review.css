@@ -1,5 +1,5 @@
 /* Persistent, read-only review of submitted DLOSCE-style questions.
-   Reuses the shared exam Patient Box, choice design, and source-image styles. */
+   Reuses the shared exam Patient Box and choice design. */
 .exam-review-dashboard-header{display:flex;align-items:start;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;margin-bottom:14px}
 .exam-review-dashboard-header h3{margin:0 0 4px;color:var(--ui-text)}
 .exam-review-dashboard-header p{margin:0;font-size:13px;color:var(--ui-muted)}
@@ -45,7 +45,4 @@
 .exam-review-explanation strong{font-size:16px;color:var(--ui-accent)}
 .exam-review-explanation h4{font-size:14px;color:var(--ui-text);margin:10px 0 5px}
 .exam-review-explanation p{margin:0;line-height:1.65}
-.exam-review-image{margin:12px 0 21px;padding:10px;border:1px solid var(--ui-border);border-radius:8px;background:var(--ui-subtle)}
-.exam-review-image img{max-width:100%;max-height:370px;object-fit:contain;display:block;margin:auto}
-.exam-review-image figcaption{font-size:11px;margin-top:10px;color:var(--ui-muted)}
 @media(max-width:760px){.exam-archive-card{flex-direction:column;align-items:start;padding:14px}.exam-review-head{padding:14px}.exam-review-option{flex-wrap:wrap}.exam-review-status{width:100%;justify-content:start;text-align:left}}

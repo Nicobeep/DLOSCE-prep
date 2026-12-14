@@ -3,7 +3,7 @@
    Review is READ-ONLY; reopening a submission cannot change its recorded grade. */
 (() => {
 'use strict';
-const STORAGE='dlosce_submitted_sessions_v1';
+const STORAGE='dlosce_submitted_sessions_new500_v1';
 const BANK=()=>Array.isArray(window.DLOSCE_QUESTIONS)?window.DLOSCE_QUESTIONS:[];
 const one=id=>document.getElementById(id);
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','"':'&quot;',"'":'&#39;'}[c]));
@@ -20,7 +20,16 @@ function all(){
  const missing=volatile.filter(s=>!stored.some(r=>r.id===s.id));
  return [...missing,...stored].sort((a,b)=>String(b.date).localeCompare(String(a.date)));
 }
-function getQuestion(id){return BANK().find(q=>q.id===id)}
+let indexedBank, byId, lastList;
+function questionIndex(){
+ const bank=BANK();
+ if(indexedBank!==bank){
+   indexedBank=bank;
+   byId=new Map(bank.map(q=>[q.id,q]));
+ }
+ return byId;
+}
+function getQuestion(id){return questionIndex().get(id)}
 function answered(q,response){
  if(!Array.isArray(response))return false;
  if(q.type==='prescription')return response.length===q.fields.length&&response.every(Number.isInteger);
@@ -58,16 +67,17 @@ function save(snapshot){
  volatile=saved.slice(0,30);
  try{localStorage.setItem(STORAGE,JSON.stringify(volatile));}
  catch(e){console.warn('Submitted-session review could not persist to local storage:',e);}
- refresh();
+ lastList=null;
+ if(!one('dashboard')?.hidden)refresh();
  return data.id;
 }
 function get(id){
  if(id==='previous-attempts')return previousAttempts();
  return all().find(s=>s.id===id)||null;
 }
-function previousAttempts(){
- let rows=[];try{const a=JSON.parse(localStorage.getItem('dlosce_history_v3')||'[]');if(Array.isArray(a))rows=a;}catch{}
- const known=new Set(BANK().map(q=>q.id));
+function previousAttempts(history){
+ let rows=history||[];if(!history)try{const a=JSON.parse(localStorage.getItem('dlosce_history_new500_v1')||'[]');if(Array.isArray(a))rows=a;}catch{}
+ const known=questionIndex();
  const last=new Map();
  for(const x of rows){if(!known.has(x.id))continue;const selected=Array.isArray(x.selected)?x.selected:Number.isInteger(x.selected)?[x.selected]:[];last.set(x.id,{id:x.id,selected,flagged:false})}
  const items=[...last.values()];
@@ -78,12 +88,20 @@ function fmtDate(date){
  if(!date)return 'Earlier saved attempts';
  const t=new Date(date);return Number.isNaN(t.getTime())?'Submission':t.toLocaleString();
 }
-function refresh(){
+function refresh(history){
  const list=one('submitted-session-list');if(!list)return;
+ let raw;
+ try{raw=localStorage.getItem(STORAGE)}catch{}
+ if(Array.isArray(history)&&lastList?.history===history&&lastList.raw===raw&&lastList.list===list){
+   const counter=one('dashboard-session-count');
+   if(counter)counter.textContent=String(lastList.count);
+   return;
+ }
  const saved=all();
+ lastList=Array.isArray(history)?{history,raw,list,count:saved.length}:null;
  const sessionCount=one('dashboard-session-count');
  if(sessionCount)sessionCount.textContent=String(saved.length);
- const past=previousAttempts();
+ const past=previousAttempts(history);
  let cards=saved.map(s=>{
   const count=s.items.filter(x=>getQuestion(x.id)).length;
   return '<article class="exam-archive-card"><div><h4>'+escape(s.kind==='full'?'Full-schedule simulation':s.kind==='mock'?'Timed mock':s.kind==='prescription-simulator'?'Prescription task':'Practice session')+'</h4><p>'+escape(fmtDate(s.date))+' · '+count+' available question'+(count===1?'':'s')+' · '+s.items.filter(x=>x.flagged).length+' flagged</p></div><div class="exam-archive-actions"><strong>'+Math.round(100*s.credit/Math.max(1,s.total))+'% credit</strong><button type="button" data-review-action="open" data-session-id="'+escape(s.id)+'">Revisit questions</button></div></article>';
@@ -117,11 +135,6 @@ function reviewChoices(q,response){
   return '<div class="exam-review-option '+(key?'is-correct ':'')+(selected?'is-selected ':'')+(selected&&!key?'is-wrong':'')+'"><span class="exam-choice-letter">'+String.fromCharCode(65+i)+'.</span><span>'+escape(choice)+'</span><span class="exam-review-status">'+status+'</span></div>';
  }).join('')+'</div>';
 }
-function clinicalImage(q){
- if(!q.image_id||typeof IMAGE_MAP==='undefined'||!IMAGE_MAP[q.image_id])return '';
- const a=IMAGE_MAP[q.image_id];
- return '<figure class="exam-review-image"><img src="'+escape(a.image)+'" alt="'+escape(a.title)+'" referrerpolicy="no-referrer" loading="lazy"><figcaption>'+escape(a.title)+' · '+escape(a.author)+' · <a target="_blank" rel="noopener" href="'+escape(a.source)+'">View full source image and license</a></figcaption></figure>';
-}
 function render(){
  const root=one('submitted-review');if(!root||!current)return;
  const choices=filterIndices();
@@ -144,8 +157,8 @@ function render(){
  const txt=q.question_prompt||q.stem;
  root.innerHTML='<div class="exam-shell exam-review-frame">'+summary+filt+map+
   '<div class="exam-layout">'+p+'<article class="exam-question-panel"><div class="exam-question-head"><span>Question '+(current.index+1)+' · '+escape(q.type.replace('multi','multiple response'))+'</span><span>'+(row.flagged?'Flagged for review':'Submitted')+'</span></div>'+
-  '<h2>'+escape(txt)+'</h2>'+clinicalImage(q)+reviewChoices(q,selected)+
-  '<div class="exam-review-explanation"><strong>'+Math.round(100*points(q,selected))+'% practice credit</strong><h4>Clinical rationale</h4><p>'+escape(q.explanation)+'</p></div>'+
+  '<h2>'+escape(txt)+'</h2>'+reviewChoices(q,selected)+
+  '<div class="exam-review-explanation"><strong>'+Math.round(100*points(q,selected))+'% practice credit</strong><h4>Clinical rationale</h4>'+window.renderAnswerExplanations(q)+'</div>'+
   '<p class="exam-format-note">This review cannot alter your submitted answer or recorded score. Explanations and keys reflect the current version of the practice bank.</p></article></div>'+
   '<div class="exam-actions"><button type="button" data-review-action="prev" '+(ix<=0?'disabled':'')+'>Previous</button><button type="button" data-review-action="next" '+(ix===choices.length-1?'disabled':'')+'>Next</button><span class="exam-actions-fill"></span><button type="button" data-review-action="close">Back to my progress</button></div></div>';
 }
@@ -193,6 +206,6 @@ function click(event){
 }
 document.addEventListener('click',click);
 window.DLOSCEArchive={save,all,open,close,clear,refresh,exportAll};
-window.addEventListener('DOMContentLoaded',refresh);
+// The dashboard owns initial archive rendering.
 window.__DLOSCEReviewForTests={normalize,points,previousAttempts,readStored,filterIndices};
 })();

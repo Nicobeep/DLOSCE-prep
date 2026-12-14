@@ -1,0 +1,51 @@
+/* Only study-note content is affected; the navigation and application UI are untouched. */
+.article .notes-table-wrap{max-width:100%;overflow-x:auto;margin:16px 0 22px;border:1px solid var(--ui-border);border-radius:9px;overscroll-behavior-inline:contain}
+.article .notes-table-wrap table{display:table;width:100%;min-width:460px;max-width:none;border-collapse:collapse;table-layout:auto;font-size:14px;line-height:1.55}
+.article .notes-table-wrap th,.article .notes-table-wrap td{padding:11px 13px;border-bottom:1px solid var(--ui-border);border-right:1px solid var(--ui-border);vertical-align:top;overflow-wrap:anywhere}
+.article .notes-table-wrap th{background:var(--ui-accent-soft);color:var(--ui-text);font-weight:700;text-align:left}
+.article .notes-table-wrap td:first-child{font-weight:550;min-width:110px}
+.article .notes-table-wrap tr:nth-child(even) td{background:var(--ui-subtle)}
+.article .notes-table-wrap tr:last-child td{border-bottom:0}
+.article .notes-table-wrap th:last-child,.article .notes-table-wrap td:last-child{border-right:0}
+.article .notes-table-wrap:focus-visible,.article .notes-diagram-view:focus-visible{outline:2px solid var(--ui-accent);outline-offset:3px}
+.article .notes-diagram{margin:18px 0 24px;max-width:100%;border:1px solid var(--ui-border);border-radius:10px;padding:12px;background:var(--ui-surface)}
+.article .notes-diagram-view{overflow:auto;max-width:100%;text-align:center;overscroll-behavior-inline:contain}
+.article .notes-diagram-view svg{display:block;width:100%;height:auto;min-width:440px;max-width:1000px;margin:auto}
+.article .notes-diagram-source{margin-top:8px;color:var(--ui-muted);font-size:13px}
+.article .notes-diagram-source summary{cursor:pointer;color:var(--ui-accent)}
+.article .notes-diagram-source pre,.article pre{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;overflow:auto;padding:12px;background:var(--ui-subtle);border-radius:7px}
+.article .notes-flowchart{font-family:inherit;font-size:15px}
+.article .notes-flow-node{fill:var(--ui-surface);stroke:var(--ui-accent);stroke-width:1.5}
+.article .notes-flow-decision{fill:var(--ui-accent-soft);stroke:var(--ui-accent);stroke-width:1.5}
+.article .notes-flow-edge{stroke:var(--ui-muted);stroke-width:1.7}
+.article .notes-flow-arrow{fill:var(--ui-muted)}
+.article .notes-flow-text{fill:var(--ui-text);font-weight:550}
+.article .notes-flow-label{fill:var(--ui-text);font-size:13px;font-weight:700;paint-order:stroke;stroke:var(--ui-surface);stroke-width:5px;stroke-linejoin:round}
+@media(max-width:600px){.article .notes-table-wrap table{font-size:13px}.article .notes-table-wrap th,.article .notes-table-wrap td{padding:9px 10px}.article .notes-diagram{padding:8px}}
+@media print{.article .notes-table-wrap{overflow:visible}.article .notes-table-wrap table{min-width:0;font-size:10pt;table-layout:fixed}.article .notes-table-wrap th,.article .notes-table-wrap td{padding:5px;overflow-wrap:anywhere}.article .notes-table-wrap thead{display:table-header-group}.article .notes-table-wrap tr{break-inside:avoid}.article .notes-diagram{break-inside:avoid}.article .notes-diagram-view{overflow:visible}.article .notes-diagram-view svg{min-width:0;max-height:220mm}.article .notes-diagram-source{display:none}}
+
+.article img.notes-inline-image { max-width: 100%; height: auto; vertical-align: middle; margin: 0.5rem 0; }
+.article p[align="center"] { text-align: center; }
+
+/* Responsive study images and compact module navigation. */
+.article img{display:block;max-width:min(100%,600px);height:auto;margin:16px auto;border-radius:8px;cursor:zoom-in;box-sizing:border-box}
+.article img:focus-visible{outline:2px solid var(--ui-accent);outline-offset:4px}
+.module-layout{grid-template-columns:minmax(0,1fr) 248px;gap:20px}
+.module-layout>.sidebar{max-height:calc(100dvh - var(--ui-header-offset) - 16px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.sidebar .sidecard{padding:13px;margin-bottom:12px;box-shadow:none}
+.sidebar .toc>strong{display:block;font-size:12px;letter-spacing:.075em;text-transform:uppercase;color:var(--ui-muted);padding:4px 9px 9px}
+.sidebar .toc a{display:block;margin:2px 0;padding:8px 10px;border-radius:7px;border-left:3px solid transparent;color:var(--ui-text);text-decoration:none;font-size:13px;line-height:1.4;overflow-wrap:anywhere}
+.sidebar .toc a:hover,.sidebar .toc a:focus-visible{background:var(--ui-subtle);color:var(--ui-accent)}
+.sidebar .toc a[aria-current="location"]{background:var(--ui-accent-soft);color:var(--ui-accent);border-left-color:var(--ui-accent);font-weight:650}
+.sidebar .toc .toc-page{display:block;font-size:11px;color:var(--ui-muted);margin-top:2px}
+.sidebar .sidecard:not(.toc){font-size:12px;line-height:1.5;color:var(--ui-muted)}
+.sidebar .sidecard:not(.toc)>strong{color:var(--ui-text)}
+.sidebar .toc-toggle{display:none}
+.notes-image-dialog{border:0;border-radius:12px;background:#111b25;color:white;padding:12px;max-width:96vw;max-height:96dvh;width:max-content;box-shadow:0 12px 50px #0006;overflow:auto}
+.notes-image-dialog::backdrop{background:#000b}
+.notes-image-dialog img{display:block;max-width:min(90vw,none);max-width:90vw;max-height:78dvh;width:auto;height:auto;object-fit:contain;margin:auto}
+.notes-image-dialog .image-dialog-toolbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:10px;font-size:13px}
+.notes-image-dialog a{color:#cce9ff}.notes-image-dialog button{background:#344354;color:white;padding:6px 12px}
+.notes-image-dialog .image-dialog-caption{max-width:80vw;margin:8px auto 0;text-align:center;font-size:13px;color:#d8e1e9}
+@media(max-width:880px){.module-layout{display:flex;flex-direction:column;gap:12px}.module-layout>.article,.module-layout>.sidebar{width:100%;min-width:0}.module-layout>.sidebar{order:-1;position:static;max-height:none;overflow:visible}.sidebar .sidecard{margin-bottom:0}.sidebar .sidecard:not(.toc){display:none}.sidebar .toc-toggle{display:flex;justify-content:space-between;align-items:center;width:100%;background:transparent;color:var(--ui-text);text-align:left;padding:7px 9px;font-size:14px;font-weight:700}.sidebar .toc[data-enhanced] >strong{display:none}.sidebar .toc[data-collapsed="true"] a{display:none}.sidebar .toc a{font-size:14px;min-height:40px}.sidebar .toc[data-collapsed="false"]{max-height:55vh;overflow:auto}}
+@media print{.module-layout{display:block}.module-layout>.sidebar,.notes-image-dialog{display:none!important}.article img{max-width:100%;max-height:200mm;cursor:auto}}

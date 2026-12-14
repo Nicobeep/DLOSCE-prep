@@ -1,0 +1,14 @@
+/* Structured answer explanations */
+.answer-rationale{margin-top:16px;color:inherit;line-height:1.55;overflow-wrap:anywhere}
+.answer-rationale h4{font-size:1em;margin:0 0 8px!important;color:inherit}
+.answer-rationale-list{display:flex;flex-direction:column}
+.answer-rationale-row{display:flex;align-items:flex-start;gap:10px;padding:12px 0;border-top:1px solid currentColor;border-top-color:rgba(128,128,128,.25)}
+.answer-rationale-content{flex:1;min-width:0}
+.answer-rationale-label{font-weight:700;font-size:.95em}
+.answer-rationale-icon{font-size:1.1em;font-weight:700;line-height:1.45;flex:0 0 19px;text-align:center}
+.answer-rationale .is-correct{color:#16803c}
+.answer-rationale .is-incorrect{color:#c03939}
+.answer-rationale-choice{font-weight:600;margin:3px 0 5px;font-size:.94em}
+.answer-rationale p{margin:4px 0 0!important;font-size:.94em;line-height:1.55;white-space:pre-wrap}
+.answer-rationale-source{border-top:1px solid rgba(128,128,128,.25);padding-top:10px;margin-top:4px;font-size:.8em;opacity:.85}
+.answer-rationale-note{white-space:pre-wrap}

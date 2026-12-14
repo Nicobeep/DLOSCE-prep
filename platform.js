@@ -1,57 +1,78 @@
 'use strict';
 const MODULES=[['restorative','Restorative Dentistry',24],['prosthodontics','Prosthodontics',19],['oral-pathology','Oral Pathology, Pain & TMD',13],['periodontics','Periodontics',10],['oral-surgery','Oral Surgery',9],['endodontics','Endodontics',8],['orthodontics','Orthodontics',6],['medical-emergencies','Medical Emergencies',6],['prescriptions','Prescriptions',5]];
-const IMAGE_MAP={"caries_pa":{"image":"https://upload.wikimedia.org/wikipedia/commons/3/34/Tooth_decay_and_abscess_xray.png","source":"https://commons.wikimedia.org/wiki/File:Tooth_decay_and_abscess_xray.png","title":"Caries with periapical findings","author":"Coronation Dental Specialty Group"},"crown":{"image":"https://upload.wikimedia.org/wikipedia/commons/d/d2/Ceramic_crown_preparation.jpg","source":"https://commons.wikimedia.org/wiki/File:Ceramic_crown_preparation.jpg","title":"Ceramic crown preparation","author":"EditingDentist"},"rpd":{"image":"https://upload.wikimedia.org/wikipedia/commons/b/b1/Valplast_removable_partial_denture.jpg","source":"https://commons.wikimedia.org/wiki/File:Valplast_removable_partial_denture.jpg","title":"Removable partial denture","author":"Matthew Ferguson 57"},"leukoplakia":{"image":"https://upload.wikimedia.org/wikipedia/commons/c/c3/Leukoplakia.jpg","source":"https://commons.wikimedia.org/wiki/File:Leukoplakia.jpg","title":"Oral leukoplakia clinical photograph","author":"National Cancer Institute / NIH"},"dentigerous":{"image":"https://upload.wikimedia.org/wikipedia/commons/7/77/JawCyst.jpg","source":"https://commons.wikimedia.org/wiki/File:JawCyst.jpg","title":"Dentigerous jaw cyst radiograph","author":"Coronation Dental Specialty Group"},"bone":{"image":"https://upload.wikimedia.org/wikipedia/commons/d/d3/Bone_loss_in_periapical_xray.jpg","source":"https://commons.wikimedia.org/wiki/File:Bone_loss_in_periapical_xray.jpg","title":"Periapical film showing periodontal bone loss","author":"Shaimaa Abdellatif"},"perio_endo":{"image":"https://upload.wikimedia.org/wikipedia/commons/5/58/Perio-endo_lesion.JPG","source":"https://commons.wikimedia.org/wiki/File:Perio-endo_lesion.JPG","title":"Perio–endo lesion radiograph","author":"Wikimedia Commons user Lesion"},"molar":{"image":"https://upload.wikimedia.org/wikipedia/commons/7/7f/Third_molar_impacted_mesioangular.jpg","source":"https://commons.wikimedia.org/wiki/File:Third_molar_impacted_mesioangular.jpg","title":"Mesioangular impacted mandibular third molar","author":"Nizil Shah"},"panoramic":{"image":"https://upload.wikimedia.org/wikipedia/commons/5/5c/Basic_panoramic_radiograph.jpg","source":"https://commons.wikimedia.org/wiki/File:Basic_panoramic_radiograph.jpg","title":"Panoramic radiograph with impacted third molars","author":"Coronation Dental Specialty Group"},"periapical":{"image":"https://upload.wikimedia.org/wikipedia/commons/2/2d/Abscessed_tooth_periapical_radiograph.jpg","source":"https://commons.wikimedia.org/wiki/File:Abscessed_tooth_periapical_radiograph.jpg","title":"Periapical radiograph with apical radiolucencies","author":"Coronation Dental Specialty Group"},"classii":{"image":"https://upload.wikimedia.org/wikipedia/commons/6/68/Class2division1malocclusion.jpg","source":"https://commons.wikimedia.org/wiki/File:Class2division1malocclusion.jpg","title":"Class II division 1 malocclusion","author":"Challiyan"},"calc":{"image":"https://upload.wikimedia.org/wikipedia/commons/2/22/Caries%2C_Periodontal_disease%2C_calculus.png","source":"https://commons.wikimedia.org/wiki/File:Caries%2C_Periodontal_disease%2C_calculus.png","title":"Periodontal inflammation, calculus and caries","author":"Warren Schneider"},"peds_hyrax":{"image":"https://upload.wikimedia.org/wikipedia/commons/6/6e/Hyrax_rapid_palatal_expander.png","source":"https://commons.wikimedia.org/wiki/File:Hyrax_rapid_palatal_expander.png","title":"Hyrax rapid palatal expander","author":"Ian Furst"},"peds_fan":{"image":"https://upload.wikimedia.org/wikipedia/commons/b/b1/Fan_palatal_expander.png","source":"https://commons.wikimedia.org/wiki/File:Fan_palatal_expander.png","title":"Fan-type palatal expander","author":"Ian Furst"},"peds_pendulum":{"image":"https://upload.wikimedia.org/wikipedia/commons/f/ff/Pendulum_appliance.jpg","source":"https://commons.wikimedia.org/wiki/File:Pendulum_appliance.jpg","title":"Pendulum appliance for molar distalization","author":"Challiyan"},"peds_removable_expander":{"image":"https://upload.wikimedia.org/wikipedia/commons/5/53/Dental_palatal_expander.jpg","source":"https://commons.wikimedia.org/wiki/File:Dental_palatal_expander.jpg","title":"Removable palatal expansion plate","author":"Luis2492"},"peds_space_regainer":{"image":"https://upload.wikimedia.org/wikipedia/commons/c/ca/Space_regainer.jpg","source":"https://commons.wikimedia.org/wiki/File:Space_regainer.jpg","title":"Active removable space regainer","author":"Reiherente"}};
-let DB=[], session=[], pos=0, results=[], timerId=null,deadline=null,mode='practice',currentSubject='all',showImages=true;
+let DB=[], bankPromise, navigation=0, rxReady=false;
 const $=s=>document.querySelector(s); const escapeHTML=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const label=s=>MODULES.find(m=>m[0]===s)?.[1]||s;
-function loadHistory(){try{return JSON.parse(localStorage.getItem('dlosce_history_v3')||'[]')}catch{return []}}
-function saveAttempt(q,score,selected,kind){let h=loadHistory();h.push({id:q.id,base:q.base,module:q.module,correct:score>=0.999,score,selected,kind,date:new Date().toISOString()});localStorage.setItem('dlosce_history_v3',JSON.stringify(h.slice(-5000)))}
-function init(){
-  document.querySelectorAll('[data-tab]').forEach(el=>el.addEventListener('click', e=>{e.preventDefault();switchTab(el.dataset.tab)}));
-  const onLoaded = d => {
-    if(!Array.isArray(d)||!d.length) throw new Error('The question database is missing or empty.');
-    DB=d;
-    renderHome();
-    renderDashboard();
-    initializeRxSimulator();
-    const p=new URLSearchParams(location.search);
-    if(p.get('module')) {
-      const chooser=$('#module');
-      if(chooser && [...chooser.options].some(opt=>opt.value===p.get('module'))) chooser.value=p.get('module');
-      switchTab('practice');
-    }
-  };
-  const showError = error => {
-    console.error('DLOSCE site initialization error:',error);
-    const notice=$('#question-load-status');
-    if(notice){notice.hidden=false;notice.textContent='The question bank could not initialize: '+error.message+'. Please re-extract the complete website ZIP so questions-data.js and platform.js are alongside index.html.'}
-  };
-  // Bundled JS data works on file:// URLs as well as on HTTP(S). No server required.
-  try {
-    if(Array.isArray(window.DLOSCE_QUESTIONS)) {onLoaded(window.DLOSCE_QUESTIONS);return}
-  } catch(error){showError(error);return}
-  // Fallback if the site owner deliberately removed the offline data bundle.
-  fetch('questions.json').then(r=>{if(!r.ok)throw new Error('questions.json HTTP '+r.status);return r.json()}).then(onLoaded).catch(showError);
+function loadHistory(){try{return JSON.parse(localStorage.getItem('dlosce_history_new500_v1')||'[]')}catch{return []}}
+function saveAttempt(q,score,selected,kind){let h=loadHistory();h.push({id:q.id,base:q.base,module:q.module,correct:score>=0.999,score,selected,kind,date:new Date().toISOString()});localStorage.setItem('dlosce_history_new500_v1',JSON.stringify(h.slice(-5000)))}
+// Share one request across rapid navigation. Script loading works from file://.
+function loadBank(){
+ if(bankPromise)return bankPromise;
+ const url=$('#modules').dataset.bank;
+ bankPromise=new Promise((resolve,reject)=>{
+   const script=document.createElement('script');
+   script.src=url;
+   script.onload=()=>resolve(window.DLOSCE_QUESTIONS);
+   script.onerror=()=>reject(new Error('Bank unavailable'));
+   document.head.append(script);
+ }).catch(async error=>{
+   if(location.protocol==='file:')throw error;
+   const response=await fetch('questions.json',{cache:'no-cache'});
+   if(!response.ok)throw error;
+   return response.json();
+ }).then(data=>{
+   if(!Array.isArray(data)||!data.length)throw new Error('Empty question bank');
+   DB=window.DLOSCE_QUESTIONS=data;
+   updateQuestionCountOptions();
+ }).catch(error=>{bankPromise=null;throw error});
+ return bankPromise;
 }
-function switchTab(t){clearInterval(timerId);document.querySelectorAll('.view').forEach(x=>x.hidden=x.id!==t);if(t==='dashboard')renderDashboard();if(t==='practice'){$('#practice-config').hidden=false;$('#quiz').hidden=true}if(t==='mock'){$('#mock-config').hidden=false;$('#mock-quiz').hidden=true}location.hash=t;}
-function renderHome(){
-  const cards=MODULES.map((m,i)=>{
-    const pool=DB.filter(q=>q.module===m[0]);
-    const distinct=new Set(pool.map(q=>q.base??q.id)).size;
-    return `<article class="module-card">
-      <div class="module-card-head"><span class="module-id">MODULE ${String(i+1).padStart(2,'0')}</span><span class="module-weight-label">${m[2]}% of blueprint</span></div>
-      <h3>${escapeHTML(m[1])}</h3>
-      <p>${distinct} underlying case topics · ${pool.length} question items</p>
-      <div class="module-actions"><a href="${m[0]}.html">Read high-yield notes</a><a href="?module=${m[0]}#practice">Practice →</a></div>
-    </article>`;
-  }).join('');
-  const modules=$('#modules');if(modules)modules.innerHTML=cards;
-  const totalNode=$('#total');if(totalNode)totalNode.textContent=DB.length;
-  document.querySelectorAll('[data-bank-total]').forEach(el=>el.textContent=String(DB.length));
-  document.querySelectorAll('[data-case-total]').forEach(el=>el.textContent=String(new Set(DB.map(q=>q.base||q.id)).size));
-  const stats=$('#question-bank-stats');if(stats)stats.textContent=['single','multi','prescription'].map(t=>DB.filter(q=>q.type===t).length+' '+(t==='single'?'single-answer':t==='multi'?'multiple-select':'prescription')+' items').join(' · ');
-  updateQuestionCountOptions();
-  const chooser=$('#module');if(chooser)chooser.innerHTML='<option value="all">All modules</option>'+MODULES.map(m=>`<option value="${m[0]}">${m[1]}</option>`).join('')+'<option value="images">Authentic image-based questions</option>';
+async function switchTab(t){
+ const ticket=++navigation;
+ const notice=$('#question-load-status');
+ notice.hidden=true;
+ if(!DB.length && ['practice','mock','dashboard','prescriptions'].includes(t)){
+   notice.textContent='Loading questions…';
+   notice.hidden=false;
+   try{await loadBank()}
+   catch(error){
+     if(ticket===navigation)notice.textContent='Cannot load questions. Check questions-data.js and select the tab to retry.';
+     return;
+   }
+   if(ticket!==navigation)return;
+   notice.hidden=true;
+ }
+ document.querySelectorAll('.view').forEach(x=>x.hidden=x.id!==t);
+ if(t==='home')drawHome();
+ if(t==='dashboard')renderDashboard();
+ if(t==='prescriptions'&&!rxReady){initializeRxSimulator();rxReady=true}
+ if(t==='practice'||t==='mock'){
+   $('#'+t+'-config').hidden=false;
+   $(t==='practice'?'#quiz':'#mock-quiz').hidden=true;
+ }
+ location.hash=t;
+}
+function init(){
+ document.querySelectorAll('[data-tab]').forEach(el=>{
+   if(['practice','mock','prescriptions','dashboard'].includes(el.dataset.tab)){
+     el.addEventListener('pointerdown',()=>loadBank().catch(()=>{}),{once:true});
+   }
+   el.addEventListener('click',e=>{
+   e.preventDefault();switchTab(el.dataset.tab);
+   });
+ });
+ const sort=$('#subject-sort');
+ window.addEventListener('pageshow',e=>{if(e.persisted&&!$('#home').hidden)drawHome()});
+ sort.addEventListener('change',drawHome);
+ window.addEventListener('storage',e=>{
+   if(!$('#home').hidden && (!e.key||e.key==='dlosce_history_new500_v1'))drawHome();
+ });
+ drawHome();
+  const chooser=$('#module');if(chooser)chooser.innerHTML='<option value="all">All modules</option>'+MODULES.map(m=>`<option value="${m[0]}">${m[1]}</option>`).join('');
+ const subject=new URLSearchParams(location.search).get('module');
+ if(subject && MODULES.some(([id])=>id===subject))chooser.value=subject;
+ const hash=location.hash.slice(1);
+ if(['practice','mock','dashboard','anatomy','prescriptions'].includes(hash))switchTab(hash);
+ else if(subject&&!hash)switchTab('practice');
 }
 function updateQuestionCountOptions(){
  const configure=(id,values)=>{
@@ -65,131 +86,68 @@ function updateQuestionCountOptions(){
  configure('#mock-count',[25,50,75,100,150,200]);
 }
 function seededShuffle(arr){for(let i=arr.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]]}return arr}
-function startQuiz(kind){mode=kind;let count=Math.min(Number($('#'+kind+'-count').value),DB.length),subject=kind==='practice'?$('#module').value:'all';currentSubject=subject;showImages=false;let format=kind==='practice'?($('#question-format')?.value||'all'):'all';let pool=DB.filter(q=>(subject==='all'||(subject==='images'?Boolean(q.image_id):q.module===subject))&&(format==='all'||q.type===format));if(!pool.length){alert('No questions match the selected subject and format. Try All modules or a different format.');return;} // Avoid duplicates of the same underlying clinical case within a session when possible.
-let groups=new Map();for(const q of seededShuffle([...pool])){const key=q.module+':'+q.base;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(q)}
-let unique=seededShuffle([...groups.values()]).map(g=>g[Math.floor(Math.random()*g.length)]);let chosen=unique.slice(0,count);if(chosen.length<count){let seen=new Set(chosen.map(q=>q.id));chosen.push(...seededShuffle(pool.filter(q=>!seen.has(q.id))).slice(0,count-chosen.length))}
-session=chosen;pos=0;results=[];$('#'+kind+'-config').hidden=true;$('#'+(kind==='mock'?'mock-quiz':'quiz')).hidden=false;if(kind==='mock'){let mins=Number($('#mock-minutes').value);deadline=Date.now()+mins*60000;timerId=setInterval(()=>{let s=Math.max(0,Math.ceil((deadline-Date.now())/1000));{const clock=$('#clock');if(clock)clock.textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;}if(s<=0)finishQuiz()},500)}renderQuestion()}
-
-function answerSummary(q){
- if(q.type==='prescription')return q.fields.map(f=>f.label+': '+f.choices[f.correct]).join(' · ');
- if(q.type==='multi')return q.correct.map(i=>q.choices[i]).join(' · ');
- return q.choices[q.correct];
-}
-function renderQuestion(){
- const q=session[pos],target=mode==='mock'?'mock-quiz':'quiz';
- if(!q){finishQuiz();return}
- let media='';
- if(q.image_id&&IMAGE_MAP[q.image_id]){
-   const a=IMAGE_MAP[q.image_id];
-   media='<figure class="source-img"><img src="'+a.image+'" alt="'+escapeHTML(a.title)+'" loading="eager" referrerpolicy="no-referrer" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><p hidden>Source image unavailable. <a href="'+a.source+'" target="_blank" rel="noopener">View original</a></p><figcaption>Authentic licensed clinical image: '+escapeHTML(a.author)+' · <a href="'+a.source+'" target="_blank" rel="noopener">Original image and license</a>. Not an official DLOSCE examination image.</figcaption></figure>';
- }
- let choices='',hint='';
- if(q.type==='multi'){
-   hint='Select ONE OR MORE correct answers. Selecting any incorrect option earns NO CREDIT. Correct selections may earn partial credit.';
-   choices='<fieldset class="quiz-choices"><legend class="sr-only">Select one or more answers</legend>'+q.choices.map((a,i)=>'<label class="multi-option"><input type="checkbox" name="answer" value="'+i+'"><span><b>'+String.fromCharCode(65+i)+'.</b> '+escapeHTML(a)+'</span></label>').join('')+'</fieldset><button class="quiz-submit" type="button" onclick="submitMulti()">Submit selection</button>';
- }else if(q.type==='prescription'){
-   hint='Choose each medication-regimen component. This is an educational prescription task with simplified scoring, not the official ADEX scoring key.';
-   choices='<div class="rx-grid">'+q.fields.map((f,i)=>'<label class="rx-field">'+escapeHTML(f.label)+'<select data-rx-field="'+i+'" aria-label="'+escapeHTML(f.label)+'"><option value="">Select a regimen</option>'+f.choices.map((v,j)=>'<option value="'+j+'">'+escapeHTML(v)+'</option>').join('')+'</select></label>').join('')+'</div><button class="quiz-submit" type="button" onclick="submitPrescription()">Submit prescription</button>';
- }else{
-   hint='Select the ONE correct answer.';
-   choices='<div class="quiz-choices">'+q.choices.map((a,i)=>'<button class="option" data-i="'+i+'" onclick="choose('+i+')">'+String.fromCharCode(65+i)+'. '+escapeHTML(a)+'</button>').join('')+'</div>';
- }
- $('#'+target).innerHTML='<div class="panel"><div class="quiztop"><span class="tag">'+escapeHTML(label(q.module))+'</span><span class="tag format-tag">'+(q.type==='prescription'?'Prescription task':q.type==='multi'?'Multiple-select':'Single-select')+'</span><strong>Question '+(pos+1)+' / '+session.length+'</strong>'+(mode==='mock'?'<strong id="clock">Timed session</strong>':'')+'</div><div class="progress"><div style="width:'+(100*pos/session.length)+'%"></div></div><p class="quiz-instructions">'+hint+'</p><h2>'+escapeHTML(q.stem)+'</h2>'+media+'<div id="choices">'+choices+'</div><div id="explain" role="status" aria-live="polite"></div><button class="secondary" id="next" hidden onclick="advance()">'+(pos===session.length-1?'Finish session':'Next question →')+'</button></div>';
-}
-function recordAnswer(score,selected){
- if(results[pos])return;
- const q=session[pos];score=Math.max(0,Math.min(1,score));
- results[pos]={q,score,ok:score>=0.999,selected};
- saveAttempt(q,score,selected,mode);
- $('#choices').querySelectorAll('button,input,select').forEach(el=>el.disabled=true);
- if(mode==='practice'){
-   $('#explain').innerHTML='<div class="feedback '+(score>=0.999?'':'bad')+'"><strong>'+Math.round(score*100)+'% of available points.</strong><p><strong>Key:</strong> '+escapeHTML(answerSummary(q))+'</p><p>'+escapeHTML(q.explanation)+'</p><small>Independent educational scoring; not a predicted licensure score.</small></div>';
- }else $('#explain').textContent='Answer recorded. Key and explanation will be shown after submission.';
- $('#next').hidden=false;
-}
-function choose(i){const q=session[pos];if(q.type!=='single'||results[pos])return;recordAnswer(Number(i===q.correct),i)}
-function submitMulti(){
- const q=session[pos];if(q.type!=='multi'||results[pos])return;
- const selected=[...document.querySelectorAll('#choices input[name="answer"]:checked')].map(el=>Number(el.value));
- if(!selected.length){$('#explain').textContent='Select at least one option before submitting.';return}
- const neutral=q.neutral||[];
- const incorrect=selected.some(i=>!q.correct.includes(i)&&!neutral.includes(i));
- const alternatives=q.full_credit_alternatives||[];
- const weights=q.credit_weights||{};
- const credit=incorrect?0:alternatives.some(i=>selected.includes(i))?1:Math.min(1,selected.filter(i=>q.correct.includes(i)).reduce((sum,i)=>sum+(Number.isFinite(weights[i])?weights[i]:1/q.correct.length),0));
- recordAnswer(credit,selected);
-}
-function submitPrescription(){
- const q=session[pos];if(q.type!=='prescription'||results[pos])return;
- const fields=[...document.querySelectorAll('#choices select[data-rx-field]')];
- if(fields.some(el=>el.value==='')){$('#explain').textContent='Complete every prescription field.';return}
- const selected=fields.map(el=>Number(el.value));
- const correct=selected.filter((v,i)=>v===q.fields[i].correct).length;
- recordAnswer(correct/q.fields.length,selected);
-}
-function advance(){pos++;renderQuestion()}
-function finishQuiz(){
- clearInterval(timerId);if(!session.length)return;
- const total=session.length,answered=results.filter(Boolean).length;
- const earned=results.reduce((n,r)=>n+(r?.score||0),0);
- const full=results.filter(r=>r?.ok).length;
- const target=mode==='mock'?'mock-quiz':'quiz';
- const reviews=session.map((q,i)=>{
-  const r=results[i];
-  const yours=!r?'Not answered':q.type==='prescription'?r.selected.map((v,j)=>q.fields[j].choices[v]).join(' · '):q.type==='multi'?r.selected.map(v=>q.choices[v]).join(' · '):q.choices[r.selected];
-  return '<details class="panel"><summary><strong>Q'+(i+1)+'</strong> '+(r?Math.round(r.score*100)+'% credit':'Unanswered')+' — '+escapeHTML(label(q.module))+' ('+escapeHTML(q.type)+')</summary><p>'+escapeHTML(q.stem)+'</p><p><strong>Key:</strong> '+escapeHTML(answerSummary(q))+'</p><p><strong>Your answer:</strong> '+escapeHTML(yours)+'</p><p>'+escapeHTML(q.explanation)+'</p></details>';
- }).join('');
- $('#'+target).innerHTML='<div class="panel"><h2>Session complete</h2><div class="stat">'+earned.toFixed(1)+' / '+total+' points</div><p>'+answered+' answered · '+(total-answered)+' unanswered · '+full+' full-credit responses · '+Math.round(100*earned/total)+'% of available points</p><p class="note">Multiple-select and prescription credit are educational approximations, not the confidential ADEX scoring key. Practice scores cannot predict passing.</p><button onclick="switchTab(\'dashboard\')">View weakness dashboard</button> <button class="secondary" onclick="switchTab(\''+mode+'\')">Start another session</button></div><h2>Answer review</h2>'+reviews;
- renderDashboard();
-}
+let lastDashboard;
 function renderDashboard(){
- const valid=new Set(DB.map(q=>q.id)),h=loadHistory().filter(x=>valid.has(x.id));
- const attempts=h.length,seen=new Set(h.map(x=>x.id));
- const score=h.reduce((a,x)=>a+(Number.isFinite(x.score)?x.score:Number(x.correct)),0);
- const families=new Set(h.map(x=>DB.find(q=>q.id===x.id)?.base||x.id));
- const maxFamilies=new Set(DB.map(q=>q.base||q.id)).size;
- const percent=DB.length?Math.round(100*seen.size/DB.length):0;
  const target=$('#dashboard-summary');
  if(!target)return;
- const accuracy=attempts?Math.round(100*score/attempts)+'%':'—';
+ let raw;
+ try{raw=localStorage.getItem('dlosce_history_new500_v1')||'[]'}catch{raw='[]'}
+ if(lastDashboard?.bank===DB && lastDashboard.raw===raw && lastDashboard.target===target){
+   window.DLOSCEArchive?.refresh(lastDashboard.rows);
+   return;
+ }
+ const valid=new Map(DB.map(q=>[q.id,q]));
+ let rowsInStorage;
+ try{rowsInStorage=JSON.parse(raw)}catch{}
+ const h=Array.isArray(rowsInStorage)?rowsInStorage.filter(x=>x&&valid.has(x.id)):[];
+ const grouped=new Map();
+ for(const x of h){
+   if(!grouped.has(x.module))grouped.set(x.module,[]);
+   grouped.get(x.module).push(x);
+ }
+ const attempts=h.length,seen=new Set(h.map(x=>x.id));
+ const score=h.reduce((a,x)=>a+(Number.isFinite(x.score)?x.score:Number(x.correct)),0);
+ const families=new Set(h.map(x=>valid.get(x.id)?.base||x.id));
+ const maxFamilies=new Set(DB.map(q=>q.base||q.id)).size;
+ const coverage=DB.length?100*seen.size/DB.length:0;
+ const accuracy=attempts?100*score/attempts:null;
+ function stat(label,value,caption,detail){
+   const fill=Math.max(0,Math.min(100,value??0));
+   return `<div class="dashboard-stat">
+     <dt>${label}</dt>
+     <dd class="progress-dial">
+       <svg aria-hidden="true" viewBox="0 0 180 180" fill="none" stroke-width="13">
+         <circle cx="90" cy="90" r="82" stroke="#eeeae1"/>
+         ${fill>0?`<circle cx="90" cy="90" r="82" stroke="#19756e" pathLength="100" stroke-linecap="round" stroke-dasharray="${fill} 100"/>`:''}
+       </svg>
+       <b>${value===null?'—':Math.round(fill)+'%'}</b>
+       <span>${caption}</span>
+     </dd>
+     <dd class="dashboard-stat-detail">${detail}</dd>
+   </div>`;
+ }
  target.innerHTML=`<dl class="dashboard-stats">
-  <div class="dashboard-stat">
-   <dt>Coverage</dt>
-   <dd class="dashboard-number">${seen.size} / ${DB.length}</dd>
-   <dd class="dashboard-stat-detail">${percent}% of the bank · ${families.size} of ${maxFamilies} case families</dd>
-  </div>
-  <div class="dashboard-stat">
-   <dt>Accuracy</dt>
-   <dd class="dashboard-number">${accuracy}</dd>
-   <dd class="dashboard-stat-detail">${attempts?`Average credit across ${attempts} ${attempts===1?'attempt':'attempts'}`:'No graded attempts yet'}</dd>
-  </div>
-  <div class="dashboard-stat">
-   <dt>Completed sessions</dt>
-   <dd class="dashboard-number" id="dashboard-session-count">0</dd>
-   <dd class="dashboard-stat-detail">Available to review on this browser</dd>
-  </div>
+   ${stat('Coverage',coverage,`${seen.size} of ${DB.length} questions`,`${families.size} of ${maxFamilies} case families`)}
+   ${stat('Accuracy',accuracy,'Average credit',attempts?`Across ${attempts} graded ${attempts===1?'attempt':'attempts'}`:'No graded attempts yet')}
  </dl>`;
- const rows=MODULES.map(m=>{
-   const items=DB.filter(q=>q.module===m[0]),taken=h.filter(x=>x.module===m[0]);
-   const c=taken.reduce((n,x)=>n+(Number.isFinite(x.score)?x.score:Number(x.correct)),0);
-   return {id:m[0],name:m[1],total:items.length,seen:new Set(taken.map(x=>x.id)).size,attempts:taken.length,score:taken.length?Math.round(100*c/taken.length):null}
- }).sort((a,b)=>(a.score===null?Infinity:a.score)-(b.score===null?Infinity:b.score));
- const subjects=$('#weakness');
- if(subjects)subjects.innerHTML=rows.map(x=>`<li class="dashboard-subject">
-  <a href="index.html?module=${encodeURIComponent(x.id)}#practice">${escapeHTML(x.name)}</a>
-  <strong>${x.score===null?'—':x.score+'%'}</strong>
-  <small>${x.seen} / ${x.total} practiced</small>
-  <small>${x.attempts} ${x.attempts===1?'attempt':'attempts'}</small>
- </li>`).join('');
- const note=$('#weakness-note');
- if(note)note.textContent=attempts?'Credit is averaged across attempts from the current question bank. Scores are for practice.':'Practice a subject to see its average credit here.';
- if(window.DLOSCEArchive)window.DLOSCEArchive.refresh();
+ const rows=MODULES.map(([id,name])=>{
+   const total=DB.filter(q=>q.module===id).length;
+   const taken=grouped.get(id)||[];
+   const seen=new Set(taken.map(x=>x.id)).size;
+   const credits=taken.map(x=>Number.isFinite(x.score)?x.score:Number(!!x.correct));
+   return {id,name,total,seen,attempts:taken.length,recent:credits.slice(-10),
+     coverage:total?100*seen/total:0,
+     score:taken.length?100*credits.reduce((n,v)=>n+v,0)/taken.length:null};
+ });
+ renderSubjects(rows);
+ lastDashboard={target,bank:DB,raw,rows:h};
+ window.DLOSCEArchive?.refresh(h);
 }
-function resetHistory(){if(confirm('Delete all locally stored practice results AND submitted-session reviews on this browser?')){localStorage.removeItem('dlosce_history_v3');if(window.DLOSCEArchive)window.DLOSCEArchive.clear();renderDashboard()}}
+function resetHistory(){if(confirm('Delete all locally stored practice results AND submitted-session reviews on this browser?')){localStorage.removeItem('dlosce_history_new500_v1');if(window.DLOSCEArchive)window.DLOSCEArchive.clear();renderDashboard()}}
 function exportHistory(){let blob=new Blob([JSON.stringify(loadHistory(),null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='dlosce-progress.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 // The prescription simulator shares its cases with questions.json via DB.
 // Queue persists across refreshes and cycles through scenarios before repeating.
-const RX_QUEUE_KEY='dlosce_rx_rotation_500_v1';
+const RX_QUEUE_KEY='dlosce_rx_rotation_new500_v1';
 let rxGraded=false;
 function rxItems(){return DB.filter(q=>q.type==='prescription'&&Array.isArray(q.fields))}
 function rxTitle(q){return q.stem.split('. ')[0].replace(/^Original /,'')}
@@ -244,8 +202,91 @@ function gradeRx(){
  fields.forEach(el=>el.disabled=true);
  saveAttempt(q,score,picks,'prescription-simulator');
  const reviewId=window.DLOSCEArchive?window.DLOSCEArchive.save({kind:'prescription-simulator',date:new Date().toISOString(),items:[{id:q.id,selected:picks,flagged:false}]}):null;
- $('#rx-grade').innerHTML='<div class="feedback '+(score>=1?'':'bad')+'"><strong>'+correct+' of '+q.fields.length+' fields correct</strong><ul>'+q.fields.map((f,i)=>'<li>'+escapeHTML(f.label)+': '+(picks[i]===f.correct?'Correct':'Expected '+escapeHTML(f.choices[f.correct]))+'</li>').join('')+'</ul><p>'+escapeHTML(q.explanation)+'</p><small>Educational simulation only; verify patient-specific indications, contraindications, and current prescribing guidance.</small><p><button type="button" class="secondary" onclick="nextRxCase()">Try another scenario</button></p></div>';
+ $('#rx-grade').innerHTML='<div class="feedback '+(score>=1?'':'bad')+'"><strong>'+correct+' of '+q.fields.length+' fields correct</strong><ul>'+q.fields.map((f,i)=>'<li>'+escapeHTML(f.label)+': '+(picks[i]===f.correct?'Correct':'Expected '+escapeHTML(f.choices[f.correct]))+'</li>').join('')+'</ul>'+window.renderAnswerExplanations(q)+'<small>Educational simulation only; verify patient-specific indications, contraindications, and current prescribing guidance.</small><p><button type="button" class="secondary" onclick="nextRxCase()">Try another scenario</button></p></div>';
  if(reviewId)$('#rx-grade').innerHTML+='<p><button type="button" data-review-action="open" data-session-id="'+escapeHTML(reviewId)+'">Revisit this submitted prescription</button></p>';
- renderDashboard();
+ if(!$('#dashboard').hidden)renderDashboard();
 }
-window.addEventListener('DOMContentLoaded',()=>{init();let hash=location.hash.slice(1);if(['practice','mock','dashboard','radiographs','anatomy','prescriptions'].includes(hash))switchTab(hash)});
+window.addEventListener('DOMContentLoaded',init);
+
+// Keep metric changes independent of the session archive and local storage.
+function renderSubjects(rows){
+ const list=$('#weakness'),controls=$('.metric-switch');
+ if(!list)return;
+ function draw(metric){
+   const open=new Set(Array.from(list.querySelectorAll('details[open]'),d=>d.id));
+   const coverage=metric==='coverage';
+   const sorted=[...rows].sort((a,b)=>(a[metric]??Infinity)-(b[metric]??Infinity));
+   list.innerHTML=sorted.map(x=>{
+     const value=x[metric], name=escapeHTML(x.name);
+     const result=value===null?'—':Math.round(value)+'%';
+     const points=x.recent.map(v=>Math.round(v*100));
+     const history=points.length?'<div class="recent-scores"><small>Recent credit · newest last</small><div>'+points.map(v=>
+       '<span class="'+(v===100?'full':v?'partial':'miss')+'">'+v+'%</span>').join('')+'</div></div>':'<small>Start practice to see your first result.</small>';
+     return `<li><details id="progress-${x.id}" ${open.has('progress-'+x.id)?'open':''}>
+       <summary><span class="subject-name">${name}</span>
+       <span class="subject-track" aria-hidden="true"><i style="width:${value??0}%"></i></span>
+       <strong>${result}</strong><small>${x.seen} / ${x.total} practiced · ${x.attempts} ${x.attempts===1?'attempt':'attempts'}</small></summary>
+       <div class="subject-more"><div><b>${x.total-x.seen} unpracticed</b> · ${x.score===null?'No score yet':Math.round(x.score)+'% average credit'}
+       ${history}</div><a class="btn" href="index.html?module=${encodeURIComponent(x.id)}#practice">Practice ${name} →</a></div>
+     </details></li>`;
+   }).join('');
+   list.dataset.metric=metric;
+   controls?.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.metric===metric)));
+   const note=$('#weakness-note');
+   if(note)note.textContent=coverage?'Coverage counts each question once. Least practiced subjects appear first.':'Accuracy shows average credit across all attempts, lowest first. A dash means no attempts yet.';
+ }
+ if(controls)controls.onclick=e=>{if(e.target.dataset.metric)draw(e.target.dataset.metric)};
+ draw(controls?.querySelector('[aria-pressed="true"]')?.dataset.metric||'score');
+}
+
+// Inline icons keep the dashboard usable without a network connection.
+const homeIcons=[
+ ['#e5f2f7','M21 10Q5 3 8 21C13 34 10 41 16 42C21 42 18 29 23 29S25 42 30 42Q35 42 36 24M36 3Q36 13 27 13Q36 13 36 23Q36 13 45 13Q36 13 36 3Z'],
+ ['#fff0df','M4 23Q3 7 24 14Q45 7 44 23L42 30Q24 45 6 30ZM5 22Q24 32 43 22M11 25V33M17 27V36M24 28V37M31 27V36M37 25V33'],
+ ['#eeeaf8','M16 42L17 36H10Q7 36 9 27L4 26L10 16C13 0 36 1 40 17Q43 25 34 33L36 42M10 31H16M27 22a3 3 0 1 0 6 0a3 3 0 1 0-6 0M30 25V33L25 28'],
+ ['#e6f6e2','M14 40Q14 26 10 19C4 6 17 3 24 9C32 3 44 6 38 19Q34 26 34 40M20 41V28Q24 21 28 28V41M3 35Q4 27 14 30M34 30Q44 27 45 35'],
+ ['#e0f4f6','M4 42L16 27L22 32L14 41ZM17 26L35 6Q43 2 42 10L24 31ZM26 17L32 22M23 20L29 25'],
+ ['#fff4d8','M24 9C11 1 4 11 11 24L15 40Q19 45 20 35Q24 15 28 35Q29 45 33 40L37 24C44 11 37 1 24 9ZM15 16Q24 20 33 16L29 23Q24 19 19 23Z'],
+ ['#fceae5','M3 23Q5 12 14 15Q24 10 34 15Q43 12 45 23V31Q42 36 34 33Q24 38 14 33Q6 36 3 31ZM14 16V33M34 16V33M1 24H47M20 20H28V28H20ZM6 21H11V27H6ZM37 21H42V27H37Z'],
+ ['#e1f6ee','M5 14H43V40H5ZM16 14V8H32V14M21 19H27V24H32V30H27V35H21V30H16V24H21Z'],
+ ['#e5edfb','M7 27L27 7C36-2 50 12 41 21L21 41C12 50-2 36 7 27ZM17 17L31 31M30 32L37 42M29 35A9 9 0 1 0 36 27']
+];
+const bookIcon='M3 6Q8 4 12 7Q16 4 21 6V20Q16 18 12 21Q8 18 3 20ZM12 7V21';
+function drawHome(){
+ const grid=$('#modules'),summary=JSON.parse(grid.dataset.summary);
+ const ids=new Set(JSON.parse(grid.dataset.ids));
+ const saved=loadHistory();
+ const history=Array.isArray(saved)?saved.filter(x=>x&&ids.has(x.id)):[];
+ const credit=x=>Number.isFinite(x.score)?x.score:Number(!!x.correct);
+ const seen=new Set(history.map(x=>x.id));
+ const overall=history.length?history.reduce((n,x)=>n+credit(x),0)/history.length:null;
+ function ring(label,ratio){
+   const pct=ratio===null?'—':Math.round(100*ratio)+'%';
+   return `<span class="mini-stat"><span><svg aria-hidden="true" viewBox="0 0 120 120">
+    <circle cx="60" cy="60" r="53" stroke="#bfdfd3"/>
+    ${ratio? `<circle cx="60" cy="60" r="53" stroke="#08765f" pathLength="100" stroke-dasharray="${100*ratio} 100" stroke-linecap="round" transform="rotate(-90 60 60)"/>`:''}
+    </svg><b>${pct}</b></span>${label}</span>`;
+ }
+ $('.study-rings').innerHTML=ring('Coverage',seen.size/ids.size)+ring('Accuracy',overall);
+ const rows=MODULES.map(([id,name,weight],i)=>{
+   const [total]=summary[id]||[0];
+   const items=history.filter(x=>x.module===id);
+   const count=new Set(items.map(x=>x.id)).size;
+   const accuracy=items.length?items.reduce((n,x)=>n+credit(x),0)/items.length:Infinity;
+   return {id,name,weight,i,total,count,accuracy,coverage:total?count/total:0};
+ });
+ const order=$('#subject-sort').value;
+ rows.sort((a,b)=>order==='weight'?b.weight-a.weight:a[order]-b[order]||b.weight-a.weight);
+ grid.innerHTML=rows.map(({id,name,weight,i,total,count,coverage})=>{
+   const [color,path]=homeIcons[i];
+   const title=escapeHTML(name);
+   return `<article class="module-card">
+     <div class="subject-icon" style="background:${color}"><svg aria-hidden="true" viewBox="0 0 48 48"><path d="${path}"/></svg></div>
+     <div class="module-info"><div><h3>${title}</h3><span title="Blueprint weight" aria-label="${weight}% of blueprint">${weight}%</span></div>
+     <div class="home-track" aria-hidden="true"><i style="width:${100*coverage}%"></i></div>
+     <p>${count}/${total} questions practiced</p></div>
+     <div class="module-actions"><a href="${id}.html" aria-label="${title} notes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${bookIcon}"/></svg>Notes</a>
+     <a href="index.html?module=${id}#practice" aria-label="Practice ${title}">Practice <span aria-hidden="true">→</span></a></div>
+   </article>`;
+ }).join('');
+}

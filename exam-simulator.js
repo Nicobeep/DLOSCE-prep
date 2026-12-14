@@ -4,27 +4,34 @@
 (function () {
 'use strict';
 const RX_TUTORIAL='https://training.prod.prometric.mindgrb.io/PRC/PRC_TestScene/index.html';
-const EXAM_HISTORY_KEY='dlosce_history_v3';
+const EXAM_HISTORY_KEY='dlosce_history_new500_v1';
 const byId=id=>document.getElementById(id);
 const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const shuffle=list=>{const arr=[...list];for(let i=arr.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]];}return arr;};
 const src=()=>Array.isArray(window.DLOSCE_QUESTIONS)?window.DLOSCE_QUESTIONS:[];
 const fmt=q=>q.type==='multi'?'Multiple response':q.type==='prescription'?'Prescription task':'Single response';
 const currentLabel=q=>q.module.replace(/-/g,' ').replace(/\b\w/g,letter=>letter.toUpperCase());
-let state=null,watch=null,preview=null;
+let state=null,watch=null;
 
 function uniqueSample(pool, count) {
  const shuffled=shuffle(pool),families=new Map();
  for(const q of shuffled){const key=q.base||q.id;if(!families.has(key))families.set(key,q);}
  const unique=shuffle([...families.values()]).slice(0,count);
- if(unique.length<count)unique.push(...shuffled.filter(q=>!unique.some(a=>a.id===q.id)).slice(0,count-unique.length));
+ if(unique.length<count){
+   const used=new Set(unique.map(q=>q.id));
+   for(const q of shuffled){
+     if(used.has(q.id))continue;
+     unique.push(q);
+     if(unique.length===count)break;
+   }
+ }
  return unique;
 }
 function selectFullSections(bank){
  const mc=uniqueSample(bank.filter(q=>q.type!=='prescription'),148);
  const rx=bank.filter(q=>q.type==='prescription');
- const antibiotic=rx.find(q=>q.id==='adex-style-prescriptions-01')||rx.find(q=>/amoxicillin|penicillin|antibiotic/i.test(q.stem));
- const analgesic=rx.find(q=>q.id==='adex-style-prescriptions-02')||rx.find(q=>/analgesi|acetaminophen|ibuprofen/i.test(q.stem)&&q.id!==antibiotic?.id);
+ const antibiotic=rx.find(q=>/antibiotic selection/i.test(q.topic||''));
+ const analgesic=rx.find(q=>/analgesia/i.test(q.topic||'')&&q.id!==antibiotic?.id);
  const scripts=[antibiotic,analgesic].filter(Boolean);
  if(mc.length<148||scripts.length!==2)throw Error('The full simulation needs 148 clinical items and two distinct prescription items.');
  return [
@@ -46,7 +53,7 @@ function beginExam(kind){
  else if(kind==='practice'){
   const module=byId('module')?.value||'all',format=byId('question-format')?.value||'all';
   const count=Number(byId('practice-count')?.value)||25;
-  const pool=bank.filter(q=>(module==='all'||(module==='images'?Boolean(q.image_id):q.module===module))&&(format==='all'||q.type===format));
+  const pool=bank.filter(q=>(module==='all'||(q.module===module))&&(format==='all'||q.type===format));
   if(!pool.length){window.alert('No questions match this subject and format. Select All modules or another format.');return}
   sections=[{title:'Practice question bank',items:uniqueSample(pool,Math.min(count,pool.length)),seconds:0,breakAfter:0}];
  }else{
@@ -131,12 +138,6 @@ function patientBox(q){
   row('Current Findings',p.current_findings,endo)+
   '</aside>';
 }
-function sourceImage(q){
- if(!q.image_id)return '';
- const item=(typeof IMAGE_MAP!=='undefined'?IMAGE_MAP:{})[q.image_id];
- if(!item)return '';
- return '<figure class="exam-image"><div class="exam-image-wrap"><img src="'+esc(item.image)+'" alt="'+esc(item.title)+'" loading="lazy" referrerpolicy="no-referrer" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><p hidden>Image unavailable. <a href="'+esc(item.source)+'" target="_blank" rel="noopener">View original source</a>.</p></div><figcaption>'+esc(item.title)+' · '+esc(item.author)+' · <a href="'+esc(item.source)+'" target="_blank" rel="noopener">Source and license</a></figcaption><button type="button" class="exam-text-button" data-exam-action="zoom" data-image="'+esc(q.image_id)+'">Enlarge image</button></figure>';
-}
 function choiceMarkup(q){
  const stored=answer(q)||[];
  const disabled=state.study&&state.checked.has(q.id)?' disabled':'';
@@ -156,7 +157,7 @@ function tooltip(q){
 function feedback(q){
  if(!state.checked.has(q.id)||!state.study)return '';
  const earned=grade(q,answer(q));
- return '<div class="exam-feedback '+(earned<1?'exam-feedback-partial':'')+'" role="status"><strong>'+Math.round(earned*100)+'% practice credit</strong><p><b>Answer key:</b> '+esc(keyLabel(q))+'</p><p>'+esc(q.explanation)+'</p></div>';
+ return '<div class="exam-feedback '+(earned<1?'exam-feedback-partial':'')+'" role="status"><strong>'+Math.round(earned*100)+'% practice credit</strong><p><b>Answer key:</b> '+esc(keyLabel(q))+'</p>'+window.renderAnswerExplanations(q)+'</div>';
 }
 function questionMap(){
  const items=activeSection().items,filter=state.mapFilter;
@@ -179,20 +180,21 @@ function render(){
  const marked=state.flags.has(q.id),checked=state.checked.has(q.id);
  const flagCount=section.items.filter(x=>state.flags.has(x.id)).length;
  const choiceHint=tooltip(q);
- const image=sourceImage(q),title=q.question_prompt||q.stem;
+ const title=q.question_prompt||q.stem;
  const map=state.mapOpen?questionMap():'';
  const examKind=state.kind==='full'?'Full-schedule simulation':state.kind==='mock'?'Timed mock exam':'Practice session';
- const progress=Math.round(100*answeredCount()/total);
+ const completed=answeredCount();
+ const progress=Math.round(100*completed/total);
  host.innerHTML='<div class="exam-shell" data-mode="'+esc(state.kind)+'">'+
  '<header class="exam-toolbar"><div class="exam-toolbar-name"><span class="exam-eyebrow">Independent DLOSCE-style practice</span><strong>'+esc(examKind)+'</strong><small>'+esc(section.title)+' · '+(state.section+1)+' / '+state.sections.length+'</small></div>'+
- '<div class="exam-toolbar-meta"><div><small>Question</small><strong>'+(state.pos+1)+' / '+total+'</strong></div><div><small>Answered</small><strong id="exam-answered">'+answeredCount()+' / '+total+'</strong></div>'+
+ '<div class="exam-toolbar-meta"><div><small>Question</small><strong>'+(state.pos+1)+' / '+total+'</strong></div><div><small>Answered</small><strong id="exam-answered">'+completed+' / '+total+'</strong></div>'+
  (section.seconds?'<div class="exam-time"><small>Time remaining</small><strong id="exam-clock" role="timer">'+fmtTime(state.remaining)+'</strong></div>':'<div class="exam-time"><small>Timer</small><strong>Untimed</strong></div>')+
  '<button type="button" class="exam-toolbar-exit" data-exam-action="exit">Exit</button></div></header>'+
- '<div class="exam-progress-track" aria-label="Answered '+answeredCount()+' of '+total+' questions"><span style="width:'+progress+'%"></span></div>'+
+ '<div class="exam-progress-track" aria-label="Answered '+completed+' of '+total+' questions"><span style="width:'+progress+'%"></span></div>'+
  '<div class="exam-subbar"><span>'+esc(currentLabel(q))+' · '+esc(fmt(q))+'</span><div class="exam-subbar-actions"><button type="button" data-exam-action="toggle-map">Question map ('+flagCount+' flagged)</button><a href="'+RX_TUTORIAL+'" target="_blank" rel="noopener noreferrer" title="Open official interactive 3D model tutorial in a new tab">Official 3D tutorial</a><button type="button" data-exam-action="font-smaller" title="Reduce text size">A−</button><button type="button" data-exam-action="font-larger" title="Increase text size">A+</button></div></div>'+
  map+'<div class="exam-layout" style="--exam-font-adjust:'+state.resize+'px">'+patientBox(q)+
  '<article class="exam-question-panel"><div class="exam-question-head"><span>Question '+(state.pos+1)+'</span><button type="button" data-exam-action="flag" class="exam-flag '+(marked?'is-flagged':'')+'" aria-pressed="'+marked+'">'+(marked?'Flagged for review':'Flag for review')+'</button></div>'+
- '<div class="exam-instruction">'+choiceHint+'</div><h2 id="exam-question-title" tabindex="-1">'+esc(title)+'</h2>'+image+choiceMarkup(q)+feedback(q)+
+ '<div class="exam-instruction">'+choiceHint+'</div><h2 id="exam-question-title" tabindex="-1">'+esc(title)+'</h2>'+choiceMarkup(q)+feedback(q)+
  '<p class="exam-format-note">This is an original educational item, not an official DLOSCE question. Response keys are shown in the final review'+(state.study?' or after Check answer':'')+'.</p></article></div>'+
  '<footer class="exam-actions"><button type="button" data-exam-action="prev" '+(state.pos===0?'disabled':'')+'>Previous</button>'+
  (state.study?'<button type="button" data-exam-action="check" '+(checked||!completeAnswer(q,selected)?'disabled':'')+'>Check answer</button>':'')+
@@ -218,8 +220,9 @@ function onChange(event){
  const host=byId(state.host);
  if(host){
   host.querySelectorAll('.exam-choice').forEach(label=>label.classList.toggle('selected',Boolean(label.querySelector('input:checked'))));
-  const count=host.querySelector('#exam-answered');if(count)count.textContent=answeredCount()+' / '+activeSection().items.length;
-  const bar=host.querySelector('.exam-progress-track span');if(bar)bar.style.width=Math.round(100*answeredCount()/activeSection().items.length)+'%';
+  const completed=answeredCount();
+  const count=host.querySelector('#exam-answered');if(count)count.textContent=completed+' / '+activeSection().items.length;
+  const bar=host.querySelector('.exam-progress-track span');if(bar)bar.style.width=Math.round(100*completed/activeSection().items.length)+'%';
   const check=host.querySelector('[data-exam-action="check"]');if(check)check.disabled=!completeAnswer(q,answer(q));
  }
 }
@@ -298,7 +301,7 @@ function finishExam(){
     state.savedReviewId=window.DLOSCEArchive.save({kind:state.kind,date:stamp,items});
   }
   state.saved=true;
-  if(typeof renderDashboard==='function')renderDashboard();
+  if(typeof renderDashboard==='function' && !byId('dashboard')?.hidden)renderDashboard();
  }
  renderResults();
 }
@@ -318,7 +321,7 @@ function renderResults(){
  '<h3>Answer review and explanations</h3><div class="exam-result-list">'+items.map((q,i)=>{
  const ans=answer(q);
  const selected=ans? (q.type==='prescription'?q.fields.map((f,j)=>f.label+': '+(Number.isInteger(ans[j])?f.choices[ans[j]]:'Blank')).join(' | '):ans.map(j=>String.fromCharCode(65+j)+'. '+q.choices[j]).join(' · ')):'No answer submitted';
- return '<details class="exam-result-item"><summary><span>Q'+(i+1)+' · '+esc(currentLabel(q))+'</span><strong>'+Math.round(100*grade(q,ans))+'% credit</strong></summary><p>'+esc(q.question_prompt||q.stem)+'</p><p><b>Your response:</b> '+esc(selected)+'</p><p><b>Answer key:</b> '+esc(keyLabel(q))+'</p><p>'+esc(q.explanation)+'</p></details>';
+ return '<details class="exam-result-item"><summary><span>Q'+(i+1)+' · '+esc(currentLabel(q))+'</span><strong>'+Math.round(100*grade(q,ans))+'% credit</strong></summary><p>'+esc(q.question_prompt||q.stem)+'</p><p><b>Your response:</b> '+esc(selected)+'</p><p><b>Answer key:</b> '+esc(keyLabel(q))+'</p>'+window.renderAnswerExplanations(q)+'</details>';
  }).join('')+'</div>'+
  '<div class="exam-end-buttons"><button data-exam-action="exit" type="button">Return to practice settings</button>'+
  (state.savedReviewId?'<button data-exam-action="review-saved" type="button" class="exam-primary">Revisit every submitted question</button>':'')+
@@ -327,26 +330,13 @@ function renderResults(){
 function exitExam(){
  if(!state)return;
  if(!state.done&&!window.confirm('Leave this session? Unsubmitted answers will not be saved.'))return;
- stopClock();closeZoom();
+ stopClock();
  const host=byId(state.host),config=byId(state.host==='quiz'?'practice-config':'mock-config');
  if(host){host.hidden=true;host.innerHTML=''}
  document.body.classList.remove('exam-session-active');
  if(config)config.hidden=false;
  state=null;
 }
-function openZoom(id){
- const im=(typeof IMAGE_MAP!=='undefined'?IMAGE_MAP:{})[id];if(!im)return;
- closeZoom();
- preview=document.createElement('div');preview.className='exam-lightbox';preview.setAttribute('role','dialog');preview.setAttribute('aria-modal','true');preview.setAttribute('aria-label','Clinical image viewer');
- preview.innerHTML='<div class="exam-lightbox-card"><div class="exam-lightbox-header"><strong>'+esc(im.title)+'</strong><button type="button" data-exam-zoom-close aria-label="Close enlarged image">Close ×</button></div>'+
- '<div class="exam-lightbox-stage"><img src="'+esc(im.image)+'" alt="'+esc(im.title)+'" referrerpolicy="no-referrer"></div>'+
- '<div class="exam-lightbox-controls"><label>Magnification <input type="range" id="exam-image-zoom" min="1" max="3" step=".1" value="1"></label><button type="button" data-exam-zoom-reset>Reset</button><a href="'+esc(im.source)+'" target="_blank" rel="noopener noreferrer">Open licensed source</a></div></div>';
- document.body.appendChild(preview);document.body.classList.add('exam-modal-open');
- preview.addEventListener('click',e=>{if(e.target===preview||e.target.closest('[data-exam-zoom-close]'))closeZoom();if(e.target.closest('[data-exam-zoom-reset]')){const z=preview.querySelector('#exam-image-zoom');z.value='1';preview.querySelector('img').style.transform='scale(1)';}});
- preview.querySelector('#exam-image-zoom').addEventListener('input',e=>preview.querySelector('img').style.transform='scale('+e.target.value+')');
- preview.querySelector('[data-exam-zoom-close]').focus();
-}
-function closeZoom(){if(preview){preview.remove();preview=null;document.body.classList.remove('exam-modal-open')}}
 function action(event){
  const button=event.target.closest('[data-exam-action]');if(!button||!state)return;
  event.preventDefault();
@@ -364,15 +354,13 @@ function action(event){
  else if(what==='continue-break')continueBreak()
  else if(what==='toggle-map'){state.mapOpen=!state.mapOpen;render()}
  else if(what==='filter'){state.mapFilter=button.dataset.filter||'all';render()}
- else if(what==='zoom')openZoom(button.dataset.image);
  else if(what==='font-larger'){state.resize=Math.min(7,state.resize+1);render()}
  else if(what==='font-smaller'){state.resize=Math.max(-3,state.resize-1);render()}
  else if(what==='progress'){exitExam();if(typeof switchTab==='function')switchTab('dashboard')}
 }
 document.addEventListener('click',event=>{if(event.target.closest('[data-exam-action]'))action(event)});
 document.addEventListener('keydown',event=>{
- if(event.key==='Escape'&&preview){closeZoom();return}
- if(!state||state.done||state.interlude||state.breaking||preview)return;
+ if(!state||state.done||state.interlude||state.breaking)return;
  const target=event.target,tag=target?.tagName;
  if(['INPUT','SELECT','TEXTAREA'].includes(tag))return;
  if(event.altKey&&event.key==='ArrowRight'){event.preventDefault();jump(state.pos+1)}

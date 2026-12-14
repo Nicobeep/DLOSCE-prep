@@ -1,2 +1,0 @@
-beautifulsoup4>=4.12,<5
-markdown-it-py>=3,<5
