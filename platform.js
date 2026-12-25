@@ -240,17 +240,6 @@ function renderSubjects(rows){
 }
 
 // Inline icons keep the dashboard usable without a network connection.
-const homeIcons=[
- ['#e5f2f7','M21 10Q5 3 8 21C13 34 10 41 16 42C21 42 18 29 23 29S25 42 30 42Q35 42 36 24M36 3Q36 13 27 13Q36 13 36 23Q36 13 45 13Q36 13 36 3Z'],
- ['#fff0df','M4 23Q3 7 24 14Q45 7 44 23L42 30Q24 45 6 30ZM5 22Q24 32 43 22M11 25V33M17 27V36M24 28V37M31 27V36M37 25V33'],
- ['#eeeaf8','M16 42L17 36H10Q7 36 9 27L4 26L10 16C13 0 36 1 40 17Q43 25 34 33L36 42M10 31H16M27 22a3 3 0 1 0 6 0a3 3 0 1 0-6 0M30 25V33L25 28'],
- ['#e6f6e2','M14 40Q14 26 10 19C4 6 17 3 24 9C32 3 44 6 38 19Q34 26 34 40M20 41V28Q24 21 28 28V41M3 35Q4 27 14 30M34 30Q44 27 45 35'],
- ['#e0f4f6','M4 42L16 27L22 32L14 41ZM17 26L35 6Q43 2 42 10L24 31ZM26 17L32 22M23 20L29 25'],
- ['#fff4d8','M24 9C11 1 4 11 11 24L15 40Q19 45 20 35Q24 15 28 35Q29 45 33 40L37 24C44 11 37 1 24 9ZM15 16Q24 20 33 16L29 23Q24 19 19 23Z'],
- ['#fceae5','M3 23Q5 12 14 15Q24 10 34 15Q43 12 45 23V31Q42 36 34 33Q24 38 14 33Q6 36 3 31ZM14 16V33M34 16V33M1 24H47M20 20H28V28H20ZM6 21H11V27H6ZM37 21H42V27H37Z'],
- ['#e1f6ee','M5 14H43V40H5ZM16 14V8H32V14M21 19H27V24H32V30H27V35H21V30H16V24H21Z'],
- ['#e5edfb','M7 27L27 7C36-2 50 12 41 21L21 41C12 50-2 36 7 27ZM17 17L31 31M30 32L37 42M29 35A9 9 0 1 0 36 27']
-];
 const bookIcon='M3 6Q8 4 12 7Q16 4 21 6V20Q16 18 12 21Q8 18 3 20ZM12 7V21';
 function drawHome(){
  const grid=$('#modules'),summary=JSON.parse(grid.dataset.summary);
@@ -268,20 +257,18 @@ function drawHome(){
     </svg><b>${pct}</b></span>${label}</span>`;
  }
  $('.study-rings').innerHTML=ring('Coverage',seen.size/ids.size)+ring('Accuracy',overall);
- const rows=MODULES.map(([id,name,weight],i)=>{
+ const rows=MODULES.map(([id,name,weight])=>{
    const [total]=summary[id]||[0];
    const items=history.filter(x=>x.module===id);
    const count=new Set(items.map(x=>x.id)).size;
    const accuracy=items.length?items.reduce((n,x)=>n+credit(x),0)/items.length:Infinity;
-   return {id,name,weight,i,total,count,accuracy,coverage:total?count/total:0};
+   return {id,name,weight,total,count,accuracy,coverage:total?count/total:0};
  });
  const order=$('#subject-sort').value;
  rows.sort((a,b)=>order==='weight'?b.weight-a.weight:a[order]-b[order]||b.weight-a.weight);
- grid.innerHTML=rows.map(({id,name,weight,i,total,count,coverage})=>{
-   const [color,path]=homeIcons[i];
+ grid.innerHTML=rows.map(({id,name,weight,total,count,coverage})=>{
    const title=escapeHTML(name);
    return `<article class="module-card">
-     <div class="subject-icon" style="background:${color}"><svg aria-hidden="true" viewBox="0 0 48 48"><path d="${path}"/></svg></div>
      <div class="module-info"><div><h3>${title}</h3><span title="Blueprint weight" aria-label="${weight}% of blueprint">${weight}%</span></div>
      <div class="home-track" aria-hidden="true"><i style="width:${100*coverage}%"></i></div>
      <p>${count}/${total} questions practiced</p></div>
