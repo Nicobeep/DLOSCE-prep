@@ -45,7 +45,7 @@ window.addEventListener('hashchange',()=>{
  syncActive();
  // Honor browser back/forward navigation on the main application.
  const page=location.pathname.split('/').pop()||'index.html';
- const hash=location.hash.slice(1);
+ const hash=location.hash.slice(1)||'home';
  if(page==='index.html' && ['home','pdf-library','practice','anatomy','prescriptions','mock','dashboard'].includes(hash)){
    const view=document.getElementById(hash);
    if(view && view.hidden && typeof window.switchTab==='function')window.switchTab(hash);

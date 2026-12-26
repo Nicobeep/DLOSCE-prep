@@ -49,7 +49,7 @@ async function switchTab(t){
    $('#'+t+'-config').hidden=false;
    $(t==='practice'?'#quiz':'#mock-quiz').hidden=true;
  }
- location.hash=t;
+ if (t !== 'home' || location.hash) location.hash=t;
 }
 function init(){
  document.querySelectorAll('[data-tab]').forEach(el=>{
