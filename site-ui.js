@@ -5,6 +5,18 @@ const nav=document.getElementById('primary-navigation');
 const toggle=document.querySelector('.nav-toggle');
 if(!nav)return;
 const groups=[...nav.querySelectorAll('details.nav-group')];
+const resources=nav.querySelector('[data-group="resources"] .nav-dropdown');
+if(resources){
+ const link=document.createElement('a');
+ link.className='menu-item';
+ link.textContent='PDF Library';
+ link.href='index.html#pdf-library';
+ if(document.getElementById('pdf-library')){
+   link.dataset.tab='pdf-library';
+   link.href='#pdf-library';
+ }
+ resources.prepend(link);
+}
 if(toggle){
  toggle.addEventListener('click',()=>{const open=nav.dataset.open!=='true';nav.dataset.open=String(open);toggle.setAttribute('aria-expanded',String(open));});
 }
@@ -34,7 +46,7 @@ window.addEventListener('hashchange',()=>{
  // Honor browser back/forward navigation on the main application.
  const page=location.pathname.split('/').pop()||'index.html';
  const hash=location.hash.slice(1);
- if(page==='index.html' && ['home','practice','anatomy','prescriptions','mock','dashboard'].includes(hash)){
+ if(page==='index.html' && ['home','pdf-library','practice','anatomy','prescriptions','mock','dashboard'].includes(hash)){
    const view=document.getElementById(hash);
    if(view && view.hidden && typeof window.switchTab==='function')window.switchTab(hash);
  }

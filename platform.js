@@ -71,7 +71,7 @@ function init(){
  const subject=new URLSearchParams(location.search).get('module');
  if(subject && MODULES.some(([id])=>id===subject))chooser.value=subject;
  const hash=location.hash.slice(1);
- if(['practice','mock','dashboard','anatomy','prescriptions'].includes(hash))switchTab(hash);
+ if(['pdf-library','practice','mock','dashboard','anatomy','prescriptions'].includes(hash))switchTab(hash);
  else if(subject&&!hash)switchTab('practice');
 }
 function updateQuestionCountOptions(){
@@ -277,3 +277,66 @@ function drawHome(){
    </article>`;
  }).join('');
 }
+
+// Extra reading on the home screen
+(function () {
+  const grid = document.querySelector('#home #modules');
+  if (!grid) return;
+  const library = document.createElement('section');
+  library.id = 'pdf-library';
+  library.setAttribute('aria-label', 'PDF library');
+  library.className = 'view';
+  library.hidden = true;
+  library.innerHTML = '<h2>PDF Library</h2><div role="status">Loading PDFs…</div>';
+  grid.closest('.view').after(library);
+  const status = library.querySelector('[role=status]');
+  const categories = [
+    ['restorative', /Anatomical Structures|Common Radiographic Findings/],
+    ['prosthodontics', /Impression Errors/],
+    ['oral-pathology', /Developmental|Radiographic Pathologies|Soft Tissue Lesions|TMD/],
+    ['periodontics', /Periodontal/],
+    ['oral-surgery', /Extraction|Fractures|Implant Placement|Surgical Procedures|Tooth Trauma/],
+    ['endodontics', /Endodontic/],
+    ['orthodontics', /Space Maintainers/],
+    ['medical-emergencies', /Medical/],
+    ['prescriptions', /Analgesics|Antibiotics/]
+  ];
+  Promise.all(['pdf-list.json','pdf-pages.json'].map(url => fetch(url).then(r => r.json())))
+    .then(([paths,counts]) => {
+    const groups = new Map([...MODULES,['other','Other resources']].map(([id,name]) => [id,{name,items:[]}]));
+    for (const path of paths) {
+      if (!/^pdfs\/.+\.pdf$/i.test(path) || path.split('/').includes('..')) continue;
+      const name = path.split('/').pop().replace(/\.pdf$/i,'').replace(/^DLOSCE® Cheat ?Sheet -\s*/i,'');
+      const id = categories.find(([,pattern]) => pattern.test(name))?.[0] || 'other';
+      groups.get(id).items.push({name,path});
+    }
+    for (const group of groups.values()) {
+      if (!group.items.length) continue;
+      const heading = document.createElement('h3');
+      heading.textContent = group.name;
+      const list = document.createElement('ul');
+      library.append(heading,list);
+      for (const {path,name} of group.items.sort((a,b) => a.name.localeCompare(b.name))) {
+      const row = document.createElement('li');
+      const link = document.createElement('a');
+      link.href = path.split('/').map(encodeURIComponent).join('/');
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      const cover = new Image();
+      cover.alt = '';
+      cover.loading = 'lazy';
+      cover.onerror = () => cover.remove();
+      cover.src = link.href + '.jpg';
+      const title = document.createElement('strong');
+      title.textContent = name;
+      const meta = document.createElement('small');
+      const pages = counts[name];
+      meta.textContent = pages ? 'PDF · ' + pages + (pages === 1 ? ' page' : ' pages') : 'PDF';
+      link.append(cover,title,meta);
+      row.append(link);
+      list.append(row);
+      }
+    }
+    status.textContent = library.querySelector("li") ? '' : 'No PDFs yet.';
+  }).catch(() => {status.textContent = 'Unable to load PDFs. Please reload the page.';});
+})();

@@ -382,3 +382,15 @@ body .module-layout aside.sidebar{align-self:start}
  body .module-layout{gap:12px}
 }
 @media print{body .themehead .actions,.guide-nav{display:none!important}body .module-layout{display:block}}
+
+#pdf-library { margin:22px auto; max-width:900px }
+#pdf-library h2 { font-size:23px; margin:0 0 15px }
+#pdf-library ul { margin:0; padding:0; list-style:none; border-block:1px solid var(--ui-border) }
+#pdf-library li+li { border-top:1px solid var(--ui-border) }
+#pdf-library li a { display:grid; grid-template-columns:auto 1fr auto; gap:4px 14px; align-items:center; padding:14px 6px; text-decoration:none; color:#102d26 }
+#pdf-library li a:is(:hover,:focus-visible) { background:#edf7f2; color:#08765f }
+#pdf-library img { grid-area:1/1/3/2; width:clamp(46px,6vw,64px); border:1px solid var(--ui-border); border-radius:4px }
+#pdf-library strong { grid-area:1/2; font-size:16px; overflow-wrap:anywhere }
+#pdf-library small { grid-area:2/2; color:#50655e; font-size:13px }
+#pdf-library li a::after { content:'↗'; grid-area:1/3/3/4; color:#08765f; font-size:18px }
+#pdf-library h3 { font-size:16px; color:#115c4c; margin:26px 0 8px; line-height:1.4 }
